@@ -1,5 +1,4 @@
-import java.security.DigestInputStream
-import java.security.MessageDigest
+import java.util.jar.JarFile
 
 plugins {
     id 'net.minecraftforge.gradle' version '6.0.54'
@@ -33,40 +32,36 @@ minecraft {
 }
 
 def coreJar = file(findProperty('codpatternJar') ?: "../codPattern/build/libs/codpattern-${codpattern_version}.jar")
-if (coreJar.isFile()) {
-    def digest = MessageDigest.getInstance('SHA-512')
-    coreJar.withInputStream { stream ->
-        new DigestInputStream(stream, digest).transferTo(OutputStream.nullOutputStream())
-    }
-    if (digest.digest().encodeHex().toString() != codpattern_sha512) {
-        throw new GradleException("The local CDP JAR differs from Modrinth release ${codpattern_modrinth_version}: ${coreJar}")
+if (!coreJar.isFile()) {
+    throw new GradleException("Provide the COD Pattern ${codpattern_version} JAR using -PcodpatternJar=<path>.")
+}
+new JarFile(coreJar).withCloseable { jar ->
+    def actualVersion = jar.manifest?.mainAttributes?.getValue('Implementation-Version')
+    if (actualVersion != codpattern_version) {
+        throw new GradleException("Expected COD Pattern ${codpattern_version}, found ${actualVersion} in ${coreJar}.")
     }
 }
 repositories {
-    if (coreJar.isFile()) {
-        ivy {
-            name = 'localCodPattern'
-            url = coreJar.parentFile.toURI()
-            patternLayout { artifact coreJar.name }
-            metadataSources { artifact() }
-            content { includeVersion 'local.codpattern', 'codpattern', codpattern_version }
-        }
+    ivy {
+        name = 'localCodPattern'
+        url = coreJar.parentFile.toURI()
+        patternLayout { artifact coreJar.name }
+        metadataSources { artifact() }
+        content { includeVersion 'local.codpattern', 'codpattern', codpattern_version }
     }
     maven { url = 'https://www.cursemaven.com'; content { includeGroup 'curse.maven' } }
-    maven { url = 'https://api.modrinth.com/maven'; content { includeGroup 'maven.modrinth' } }
 }
 
 dependencies {
     minecraft 'net.minecraftforge:forge:1.20.1-47.4.0'
-    implementation fg.deobf(coreJar.isFile() ? "local.codpattern:codpattern:${codpattern_version}"
-            : "maven.modrinth:Pkr974dO:${codpattern_modrinth_version}")
+    implementation fg.deobf("local.codpattern:codpattern:${codpattern_version}")
     implementation fg.deobf('curse.maven:timeless-and-classics-zero-1028108:6654541-sources-6654543')
 }
 
 tasks.named('processResources', ProcessResources) {
-    inputs.properties(mod_version: version, codpattern_version: codpattern_version)
+    inputs.properties(mod_version: version, codpattern_version_range: codpattern_version_range)
     filesMatching('META-INF/mods.toml') {
-        expand(mod_version: version, codpattern_version: codpattern_version)
+        expand(mod_version: version, codpattern_version_range: codpattern_version_range)
     }
 }
 

@@ -2,6 +2,8 @@ package com.cdp.codpattern.hardpoint.client;
 
 import com.cdp.codpattern.client.gui.GuiTextHelper;
 import com.cdp.codpattern.client.gui.overlay.TdmHudOverlay;
+import com.cdp.codpattern.client.extension.ModeHudReplacementPolicy;
+import com.cdp.codpattern.client.runtime.ModeHudReplacementPolicies;
 import com.cdp.codpattern.hardpoint.HardpointAddon;
 import com.cdp.codpattern.hardpoint.mixin.HardpointOpeningAccessor;
 import net.minecraft.client.Minecraft;
@@ -22,22 +24,51 @@ public final class HardpointHud {
 
     @SubscribeEvent
     public static void register(RegisterGuiOverlaysEvent event) {
+        ModeHudReplacementPolicies.register(new ModeHudReplacementPolicy() {
+            @Override public String id() { return HardpointAddon.MOD_ID; }
+
+            @Override public boolean shouldReplaceVanillaPlayerHud() {
+                var view = HardpointView.read();
+                return view != null && switch (view.state.phaseKey()) {
+                    case "COUNTDOWN", "WARMUP", "PLAYING", "ENDED" -> true;
+                    default -> false;
+                };
+            }
+        });
         event.registerAboveAll("hardpoint", (overlay, gui, partialTick, width, height) -> {
             Minecraft mc = Minecraft.getInstance();
             if (mc.screen != null || mc.getOverlay() != null || mc.options.hideGui) return;
             var view = HardpointView.read();
             if (view == null) return;
             String phase = view.state.phaseKey();
+            var coreHud = TdmHudOverlay.INSTANCE;
+            var nativeOverlay = (HardpointOpeningAccessor) coreHud;
             if ("ENDED".equals(phase)) {
                 HardpointResult.render(gui, mc, view, width, height, partialTick);
-            } else if ("COUNTDOWN".equals(phase) || "WARMUP".equals(phase)) {
-                ((HardpointOpeningAccessor) TdmHudOverlay.INSTANCE).hardpoint$renderOpening(gui, mc.font, width, height);
-            } else if ("PLAYING".equals(phase)) {
-                float scale = Math.min(GuiTextHelper.referenceScale(), Math.min(width / 290f, height / 178f));
+                return;
+            }
+            boolean playing = "PLAYING".equals(phase);
+            boolean opening = "COUNTDOWN".equals(phase) || "WARMUP".equals(phase);
+            if (!playing && !opening) return;
+            if (!mc.player.isSpectator()) {
+                String team = view.value("team", "");
+                if ("red".equals(team) || "blue".equals(team)) {
+                    coreHud.renderSharedPlayerScreenEffects(gui, partialTick, width, height);
+                    coreHud.renderSharedPlayerStatusHud(gui, mc.font, width, height, teamName(team), "red".equals(team) ? RED : BLUE);
+                    nativeOverlay.hardpoint$renderThrowables(gui, mc.font, width, height);
+                }
+            }
+            if (opening) {
+                nativeOverlay.hardpoint$renderOpening(gui, mc.font, width, height);
+            } else {
+                nativeOverlay.hardpoint$renderKillFeed(gui, mc.font, width, height);
+                int panelWidth = 246;
+                float scale = Math.min(.80f, Math.min((width - 16) / (float) panelWidth, height / 230f));
                 gui.pose().pushPose();
                 try {
+                    gui.pose().translate((width - panelWidth * scale) / 2, 3, 0);
                     gui.pose().scale(scale, scale, 1);
-                    match(gui, mc, view, Math.round(width / scale));
+                    match(gui, mc, view, panelWidth);
                 } finally {
                     gui.pose().popPose();
                 }
@@ -45,12 +76,12 @@ public final class HardpointHud {
         });
     }
 
-    private static void match(GuiGraphics g, Minecraft mc, HardpointView view, int width) {
+    private static void match(GuiGraphics g, Minecraft mc, HardpointView view, int w) {
         Font font = mc.font;
-        int x = 8, y = 8, w = Mth.clamp(width / 3, 140, 184);
+        int x = 0, y = 0;
         boolean opening = view.current == null && view.next != null;
         boolean preview = view.current != null && view.next != null;
-        int bottom = y + (preview ? 79 : 63);
+        int bottom = y + (preview ? 63 : 57);
         g.fill(x, y, x + w, bottom, 0xDE1A1624);
         g.fill(x, y, x + w, y + 1, LILAC);
         String goal = tr("goal", view.number("scoreLimit", 250));
@@ -58,25 +89,24 @@ public final class HardpointHud {
         String timer = tr("match_clock", clock(seconds(view.state.remainingTimeTicks())));
         right(g, font, timer, x + w - 5, y + 5, INK);
         int half = (w - 14) / 2;
-        score(g, font, view, "red", x + 5, y + 19, half, RED);
-        score(g, font, view, "blue", x + 9 + half, y + 19, half, BLUE);
+        score(g, font, view, "red", x + 5, y + 17, half, RED);
+        score(g, font, view, "blue", x + 9 + half, y + 17, half, BLUE);
 
         Hill point = opening ? view.next : view.current;
         String place = point == null ? tr("waiting_point") : point.label();
         String pointClock = opening ? tr("starts", seconds(view.number("opening", 0)))
                 : clock(seconds(view.number("pointRemainingTicks", 0)));
         g.drawString(font, GuiTextHelper.ellipsize(font, place, w - 16 - font.width(pointClock)),
-                x + 5, y + 37, INK, false);
-        right(g, font, pointClock, x + w - 5, y + 37, LILAC);
+                x + 5, y + 32, INK, false);
+        right(g, font, pointClock, x + w - 5, y + 32, LILAC);
         String bearing = point == null ? "" : bearing(mc.player.position(), point);
         String status = opening ? tr("first_point") : view.statusLabel();
         g.drawString(font, GuiTextHelper.ellipsize(font, status, w - 15 - font.width(bearing)),
-                x + 5, y + 50, opening ? LILAC : view.statusColor(), false);
-        right(g, font, bearing, x + w - 5, y + 50, MUTED);
+                x + 5, y + 43, opening ? LILAC : view.statusColor(), false);
+        right(g, font, bearing, x + w - 5, y + 43, MUTED);
         if (preview) {
-            g.fill(x + 5, y + 63, x + w - 5, y + 64, 0x66574C68);
             g.drawString(font, GuiTextHelper.ellipsize(font, tr("next", view.next.label()), w - 10),
-                    x + 5, y + 67, LILAC, false);
+                    x + 5, y + 53, LILAC, false);
         }
     }
 
