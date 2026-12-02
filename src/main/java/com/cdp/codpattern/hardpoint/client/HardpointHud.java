@@ -1,6 +1,7 @@
 package com.cdp.codpattern.hardpoint.client;
 
 import com.cdp.codpattern.client.gui.GuiTextHelper;
+import com.cdp.codpattern.client.gui.minimap.MinimapClient;
 import com.cdp.codpattern.client.gui.overlay.TdmHudOverlay;
 import com.cdp.codpattern.hardpoint.HardpointAddon;
 import com.cdp.codpattern.hardpoint.mixin.HardpointOpeningAccessor;
@@ -34,10 +35,12 @@ public final class HardpointHud {
                 ((HardpointOpeningAccessor) TdmHudOverlay.INSTANCE).hardpoint$renderOpening(gui, mc.font, width, height);
             } else if ("PLAYING".equals(phase)) {
                 float scale = Math.min(GuiTextHelper.referenceScale(), Math.min(width / 290f, height / 178f));
+                int panelY = MinimapClient.visibleBounds(height)
+                        .map(bounds -> Math.max(8, Mth.ceil((bounds.bottom() + 4) / scale))).orElse(8);
                 gui.pose().pushPose();
                 try {
                     gui.pose().scale(scale, scale, 1);
-                    match(gui, mc, view, Math.round(width / scale));
+                    match(gui, mc, view, Math.round(width / scale), panelY);
                 } finally {
                     gui.pose().popPose();
                 }
@@ -45,9 +48,9 @@ public final class HardpointHud {
         });
     }
 
-    private static void match(GuiGraphics g, Minecraft mc, HardpointView view, int width) {
+    private static void match(GuiGraphics g, Minecraft mc, HardpointView view, int width, int y) {
         Font font = mc.font;
-        int x = 8, y = 8, w = Mth.clamp(width / 3, 140, 184);
+        int x = 8, w = Mth.clamp(width / 3, 140, 184);
         boolean opening = view.current == null && view.next != null;
         boolean preview = view.current != null && view.next != null;
         int bottom = y + (preview ? 79 : 63);

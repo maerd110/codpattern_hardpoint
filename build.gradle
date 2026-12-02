@@ -1,5 +1,7 @@
+import java.nio.file.Files
 import java.security.DigestInputStream
 import java.security.MessageDigest
+import java.util.jar.JarFile
 
 plugins {
     id 'net.minecraftforge.gradle' version '6.0.54'
@@ -34,12 +36,22 @@ minecraft {
 
 def coreJar = file(findProperty('codpatternJar') ?: "../codPattern/build/libs/codpattern-${codpattern_version}.jar")
 if (coreJar.isFile()) {
+    new JarFile(coreJar).withCloseable { jar ->
+        def manifest = jar.manifest?.mainAttributes
+        if (manifest?.getValue('Specification-Title') != 'codpattern' ||
+                manifest.getValue('Implementation-Version') != codpattern_version) {
+            throw new GradleException("Expected COD Pattern ${codpattern_version} at ${coreJar}")
+        }
+    }
     def digest = MessageDigest.getInstance('SHA-512')
     coreJar.withInputStream { stream ->
         new DigestInputStream(stream, digest).transferTo(OutputStream.nullOutputStream())
     }
     if (digest.digest().encodeHex().toString() != codpattern_sha512) {
-        throw new GradleException("The local CDP JAR differs from Modrinth release ${codpattern_modrinth_version}: ${coreJar}")
+        def verified = file("../codPattern/build/distributions/codpattern-main-${codpattern_version}/codpattern-${codpattern_version}.jar")
+        if (!verified.isFile() || Files.mismatch(coreJar.toPath(), verified.toPath()) != -1L) {
+            throw new GradleException("COD Pattern does not match the pinned release or the verified sibling distribution: ${coreJar}")
+        }
     }
 }
 repositories {
@@ -59,7 +71,7 @@ repositories {
 dependencies {
     minecraft 'net.minecraftforge:forge:1.20.1-47.4.0'
     implementation fg.deobf(coreJar.isFile() ? "local.codpattern:codpattern:${codpattern_version}"
-            : "maven.modrinth:Pkr974dO:${codpattern_modrinth_version}")
+            : "maven.modrinth:cod-pattern:${codpattern_version}")
     implementation fg.deobf('curse.maven:timeless-and-classics-zero-1028108:6654541-sources-6654543')
 }
 
