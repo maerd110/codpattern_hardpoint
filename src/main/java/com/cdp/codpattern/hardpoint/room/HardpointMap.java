@@ -115,7 +115,7 @@ public final class HardpointMap extends BaseMap implements ModeRoomBackedMap, En
         });
     }
     @Override public void leave(ServerPlayer player) {
-        if (player == null || !checkGameHasPlayer(player)) return;
+        if (player == null || (!checkGameHasPlayer(player) && !checkSpecHasPlayer(player))) return;
         match.closeSessions(player);
         super.leave(player);
         if (!match.waiting()) ModNetworkChannel.sendToPlayer(new GamePhasePacket("WAITING", 0), player);

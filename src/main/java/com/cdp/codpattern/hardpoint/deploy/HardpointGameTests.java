@@ -2,6 +2,7 @@ package com.cdp.codpattern.hardpoint.deploy;
 
 import com.cdp.codpattern.app.match.GameModeRegistry;
 import com.cdp.codpattern.app.match.model.DeathContext;
+import com.cdp.codpattern.app.match.model.JoinRoomRequest;
 import com.cdp.codpattern.app.match.model.ModeRoomTickContext;
 import com.cdp.codpattern.app.match.model.ModeRuntimeStateSnapshot;
 import com.cdp.codpattern.app.match.port.ModeRoomReadPort;
@@ -116,7 +117,19 @@ public final class HardpointGameTests {
                 bag.setItem_MAP("primary", BackpackConfig.itemDataP2);
                 bags.getBackpacks_MAP().put(1, bag);
                 bags.setSelectedBackpack(1);
-                test.assertTrue(ModeRoomInteractionService.joinRoom(p, map.roomId().encode(), p == red ? "red" : "blue").success(), "Lobby admission");
+                var floor = p.blockPosition().below();
+                var originalFloor = level.getBlockState(floor);
+                try {
+                    level.setBlockAndUpdate(floor, Blocks.AIR.defaultBlockState());
+                    var team = p == red ? "red" : "blue";
+                    var admission = map.roomHandle().lifecyclePort().checkTransferAdmission(p, JoinRoomRequest.team(team));
+                    test.assertTrue(admission.success() && !map.hasRegisteredMember(p),
+                            "Airborne admission check must preserve the roster");
+                    test.assertTrue(ModeRoomInteractionService.joinRoom(p, map.roomId().encode(), team).success()
+                            && map.hasRegisteredMember(p), "Players can join while airborne");
+                } finally {
+                    level.setBlockAndUpdate(floor, originalFloor);
+                }
                 test.assertTrue(map.roomHandle().readyPort().orElseThrow().setPlayerReady(p, true), "Ready control");
             }
             BackpackConfigRepository.save();
