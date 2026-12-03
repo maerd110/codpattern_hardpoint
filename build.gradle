@@ -76,9 +76,9 @@ dependencies {
 }
 
 tasks.named('processResources', ProcessResources) {
-    inputs.properties(mod_version: version, codpattern_version: codpattern_version)
+    inputs.properties(mod_version: version, codpattern_min_version: codpattern_min_version)
     filesMatching('META-INF/mods.toml') {
-        expand(mod_version: version, codpattern_version: codpattern_version)
+        expand(mod_version: version, codpattern_min_version: codpattern_min_version)
     }
 }
 
