@@ -31,7 +31,7 @@ minecraft {
     }
 }
 
-def coreJar = file(findProperty('codpatternJar') ?: "../codPattern/build/libs/codpattern-${codpattern_version}.jar")
+def coreJar = file(findProperty('codpatternJar') ?: "../codPattern-main/build/distributions/codpattern-main-0.9.19b/codpattern-0.9.19b.jar")
 if (!coreJar.isFile()) {
     throw new GradleException("Provide the COD Pattern ${codpattern_version} JAR using -PcodpatternJar=<path>.")
 }

@@ -1,6 +1,6 @@
 # COD Pattern 热点战
 
-供 Minecraft 1.20.1、Forge 47.4.0、Java 17 使用的独立 CDP 附属。客户端和服务端均需安装热点附属、COD Pattern **0.9.3b 或 0.9.0b** 和本体要求的 TaCZ。联调使用 TaCZ 1.1.8-hotfix2。[COD Pattern 源码](https://github.com/popura404/codPattern)
+供 Minecraft 1.20.1、Forge 47.4.0、Java 17 使用的独立 CDP 附属。客户端和服务端均需安装热点附属、COD Pattern **0.9.19b** 和本体要求的 TaCZ。联调使用 TaCZ 1.1.8-hotfix2。[COD Pattern 源码](https://github.com/popura404/codPattern)
 
 ## 部署地图
 
@@ -34,7 +34,7 @@
 在本目录使用 Java 17 执行以下命令。
 
 ```powershell
-.\gradlew.bat '-PcodpatternJar=C:\path\to\codpattern-0.9.3b.jar' build runGameTestServer
+.\gradlew.bat '-PcodpatternJar=C:\path\to\codpattern-0.9.19b.jar' build runGameTestServer
 ```
 
-`build` 会运行逐 tick 的规则测试并生成 `build/libs/codpattern-hardpoint-0.1.6.jar`。Forge GameTest 在独立测试世界验证部署仪选区与排序、存档重载、大厅开局、计分、动态重生换包和结算。用 `-PcodpatternJar=<路径>` 指定 COD Pattern 0.9.3b 的 JAR。构建也会查找同级 CDP 工程输出的 0.9.3b JAR。
+`build` 会运行逐 tick 的规则测试并生成 `build/libs/codpattern-hardpoint-0.1.8.jar`。Forge GameTest 在独立测试世界验证部署仪选区与排序、存档重载、大厅开局、计分、动态重生换包和结算。用 `-PcodpatternJar=<路径>` 指定 COD Pattern 0.9.19b 的 JAR。构建也会查找同级 CDP 工程输出的 0.9.19b JAR。

@@ -15,5 +15,5 @@ public interface HardpointOpeningAccessor {
     void hardpoint$renderThrowables(GuiGraphics graphics, Font font, int width, int height);
 
     @Invoker("renderKillFeed")
-    void hardpoint$renderKillFeed(GuiGraphics graphics, Font font, int width, int height);
+    void hardpoint$renderKillFeed(GuiGraphics graphics, Font font, int width, int scoreY);
 }

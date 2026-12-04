@@ -1,6 +1,7 @@
 package com.cdp.codpattern.hardpoint.client;
 
 import com.cdp.codpattern.client.gui.GuiTextHelper;
+import com.cdp.codpattern.client.gui.minimap.MinimapClient;
 import com.cdp.codpattern.client.gui.overlay.TdmHudOverlay;
 import com.cdp.codpattern.client.extension.ModeHudReplacementPolicy;
 import com.cdp.codpattern.client.runtime.ModeHudReplacementPolicies;
@@ -20,6 +21,16 @@ import static com.cdp.codpattern.hardpoint.client.HardpointView.*;
 
 @Mod.EventBusSubscriber(modid = HardpointAddon.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class HardpointHud {
+    private static final int BAR_WIDTH = 118;
+    private static final int BAR_HEIGHT = 47;
+    private static final int GAP = 6;
+    private static final int PADDING = 6;
+    private static final int INFO_WIDTH = BAR_WIDTH - PADDING * 2;
+    private static final int FIRST_DETAIL = 25;
+    private static final int SECOND_DETAIL = 36;
+    private static final int SCORE_RED = 0xFF585B;
+    private static final int SCORE_BLUE = 0x50A9FF;
+
     private HardpointHud() {}
 
     @SubscribeEvent
@@ -61,63 +72,90 @@ public final class HardpointHud {
             if (opening) {
                 nativeOverlay.hardpoint$renderOpening(gui, mc.font, width, height);
             } else {
-                nativeOverlay.hardpoint$renderKillFeed(gui, mc.font, width, height);
-                int panelWidth = 246;
-                float scale = Math.min(.80f, Math.min((width - 16) / (float) panelWidth, height / 230f));
-                gui.pose().pushPose();
-                try {
-                    gui.pose().translate((width - panelWidth * scale) / 2, 3, 0);
-                    gui.pose().scale(scale, scale, 1);
-                    match(gui, mc, view, panelWidth);
-                } finally {
-                    gui.pose().popPose();
-                }
+                int feedAnchor = MinimapClient.visibleBounds(height).map(bounds -> bounds.bottom() + 4).orElse(0);
+                nativeOverlay.hardpoint$renderKillFeed(gui, mc.font, width, feedAnchor);
+                match(gui, mc.font, view, mc.player.position(), width, height);
             }
         });
     }
 
-    private static void match(GuiGraphics g, Minecraft mc, HardpointView view, int w) {
-        Font font = mc.font;
-        int x = 0, y = 0;
-        boolean opening = view.current == null && view.next != null;
-        boolean preview = view.current != null && view.next != null;
-        int bottom = y + (preview ? 63 : 57);
-        g.fill(x, y, x + w, bottom, 0xDE1A1624);
-        g.fill(x, y, x + w, y + 1, LILAC);
-        String goal = tr("goal", view.number("scoreLimit", 250));
-        g.drawString(font, goal, x + 5, y + 5, MUTED, false);
-        String timer = tr("match_clock", clock(seconds(view.state.remainingTimeTicks())));
-        right(g, font, timer, x + w - 5, y + 5, INK);
-        int half = (w - 14) / 2;
-        score(g, font, view, "red", x + 5, y + 17, half, RED);
-        score(g, font, view, "blue", x + 9 + half, y + 17, half, BLUE);
+    private static void match(GuiGraphics g, Font font, HardpointView view, Vec3 position, int width, int height) {
+        int totalWidth = BAR_WIDTH * 2 + GAP;
+        float scale = Math.min(.9f, Math.min(width / 400f, height / 240f));
+        g.pose().pushPose();
+        try {
+            g.pose().translate((width - totalWidth * scale) / 2, 7, 0);
+            g.pose().scale(scale, scale, 1);
+            int goal = Math.max(1, view.number("scoreLimit", 250));
+            score(g, font, teamName("red"), view.number("redScore", 0), goal, 0, true, SCORE_RED);
+            score(g, font, teamName("blue"), view.number("blueScore", 0), goal, BAR_WIDTH + GAP, false, SCORE_BLUE);
+            objective(g, font, view, position);
 
-        Hill point = opening ? view.next : view.current;
-        String place = point == null ? tr("waiting_point") : point.label();
-        String pointClock = opening ? tr("starts", seconds(view.number("opening", 0)))
-                : clock(seconds(view.number("pointRemainingTicks", 0)));
-        g.drawString(font, GuiTextHelper.ellipsize(font, place, w - 16 - font.width(pointClock)),
-                x + 5, y + 32, INK, false);
-        right(g, font, pointClock, x + w - 5, y + 32, LILAC);
-        String bearing = point == null ? "" : bearing(mc.player.position(), point);
-        String status = opening ? tr("first_point") : view.statusLabel();
-        g.drawString(font, GuiTextHelper.ellipsize(font, status, w - 15 - font.width(bearing)),
-                x + 5, y + 43, opening ? LILAC : view.statusColor(), false);
-        right(g, font, bearing, x + w - 5, y + 43, MUTED);
-        if (preview) {
-            g.drawString(font, GuiTextHelper.ellipsize(font, tr("next", view.next.label()), w - 10),
-                    x + 5, y + 53, LILAC, false);
+            String clock = tr("match_clock", clock(seconds(view.state.remainingTimeTicks())));
+            String summary = GuiTextHelper.ellipsize(font, clock + "  ·  " + tr("goal", goal), totalWidth - 12);
+            int half = (font.width(summary) + 11) / 2;
+            int middle = totalWidth / 2;
+            g.fill(middle - half, BAR_HEIGHT + 2, middle + half, BAR_HEIGHT + 15, 0xB1111920);
+            g.drawCenteredString(font, summary, middle, BAR_HEIGHT + 4, INK);
+        } finally {
+            g.pose().popPose();
         }
     }
 
-    private static void score(GuiGraphics g, Font font, HardpointView v, String team, int x, int y, int w, int color) {
-        int score = v.number(team + "Score", 0);
+    private static void objective(GuiGraphics g, Font font, HardpointView view, Vec3 position) {
+        boolean opening = view.current == null && view.next != null;
+        Hill point = opening ? view.next : view.current;
+        String place = point == null ? tr("waiting_point") : point.label();
+        String status = opening ? tr("first_point") : view.statusLabel();
+        g.drawString(font, GuiTextHelper.ellipsize(font, place, INFO_WIDTH), PADDING, FIRST_DETAIL, INK, true);
+        g.drawString(font, GuiTextHelper.ellipsize(font, status, INFO_WIDTH),
+                PADDING, SECOND_DETAIL, opening ? LILAC : view.statusColor(), true);
+
+        if (point == null) return;
+        int blueStart = BAR_WIDTH + GAP + PADDING;
+        String pointClock = opening ? tr("starts", seconds(view.number("opening", 0)))
+                : clock(seconds(view.number("pointRemainingTicks", 0)));
+        String direction = bearing(position, point);
+        if (opening) {
+            g.drawString(font, GuiTextHelper.ellipsize(font, pointClock, INFO_WIDTH), blueStart, FIRST_DETAIL, LILAC, true);
+            g.drawString(font, GuiTextHelper.ellipsize(font, direction, INFO_WIDTH), blueStart, SECOND_DETAIL, MUTED, true);
+        } else {
+            g.drawString(font, pointClock, blueStart, FIRST_DETAIL, LILAC, true);
+            int directionWidth = INFO_WIDTH - font.width(pointClock) - 6;
+            String label = GuiTextHelper.ellipsize(font, direction, directionWidth);
+            g.drawString(font, label, blueStart + INFO_WIDTH - font.width(label), FIRST_DETAIL, MUTED, true);
+            if (view.next != null) {
+                g.drawString(font, GuiTextHelper.ellipsize(font, tr("next", view.next.label()), INFO_WIDTH),
+                        blueStart, SECOND_DETAIL, LILAC, true);
+            }
+        }
+    }
+
+    private static void score(GuiGraphics g, Font font, String team, int score, int goal, int x, boolean left, int accent) {
+        g.drawManaged(() -> {
+            for (int col = 0; col < BAR_WIDTH; col++) {
+                float t = (left ? col : BAR_WIDTH - 1 - col) / (float) (BAR_WIDTH - 1);
+                int alpha = Math.round(14 + 241 * t * t);
+                g.fill(x + col, 0, x + col + 1, BAR_HEIGHT, alpha << 24 | accent);
+                g.fill(x + col, BAR_HEIGHT - 1, x + col + 1, BAR_HEIGHT, alpha << 24 | 0xFFFFFF);
+            }
+        });
+        g.fill(x, 22, x + BAR_WIDTH, BAR_HEIGHT - 1, 0xA518222B);
+        int inner = left ? x + BAR_WIDTH - PADDING : x + PADDING;
         String value = Integer.toString(score);
-        g.drawString(font, GuiTextHelper.ellipsize(font, teamName(team), w - font.width(value) - 4), x, y, color, false);
-        right(g, font, value, x + w, y, INK);
-        g.fill(x, y + 10, x + w, y + 12, 0xFF44404F);
-        int fill = Math.round(w * Mth.clamp((float) score / Math.max(1, v.number("scoreLimit", 250)), 0, 1));
-        if (fill > 0) g.fill(x, y + 10, x + fill, y + 12, color);
+        float size = 1.4f;
+        float numberWidth = font.width(value) * size;
+        String label = GuiTextHelper.ellipsize(font, team, INFO_WIDTH - Mth.ceil(numberWidth) - 6);
+        g.drawString(font, label, left ? x + PADDING : x + BAR_WIDTH - PADDING - font.width(label), 7, INK, true);
+        g.pose().pushPose();
+        g.pose().translate(left ? inner - numberWidth : inner, 4, 0);
+        g.pose().scale(size, size, 1);
+        g.drawString(font, value, 0, 0, INK, true);
+        g.pose().popPose();
+
+        g.fill(x + PADDING, 19, x + BAR_WIDTH - PADDING, 21, 0xAF172029);
+        int fill = Math.round(INFO_WIDTH * Mth.clamp(score / (float) goal, 0, 1));
+        if (fill > 0) g.fill(left ? inner - fill : inner, 19, left ? inner : inner + fill, 21, 0xFF000000 | accent);
     }
 
     private static String bearing(Vec3 pos, Hill hill) {
@@ -134,7 +172,4 @@ public final class HardpointHud {
     }
 
     private static int seconds(int ticks) { return Mth.ceil(Math.max(0, ticks) / 20f); }
-    static void right(GuiGraphics g, Font font, String text, int x, int y, int color) {
-        g.drawString(font, text, x - font.width(text), y, color, false);
-    }
 }

@@ -40,38 +40,57 @@ final class HardpointRoom implements ModeRoomReadPort, ModeRoomLifecyclePort, Te
     }
 
     @Override
-    public JoinRoomResult join(ServerPlayer player, JoinRoomRequest request) {
+    public JoinRoomResult checkTransferAdmission(ServerPlayer player, JoinRoomRequest request) {
+        return checkAdmission(player, request, targetTeam(request));
+    }
+
+    private Optional<String> targetTeam(JoinRoomRequest request) {
+        if (request != null && request.spectator()) return Optional.empty();
+        JoinRoomRequest desired = request == null ? JoinRoomRequest.autoTeam() : request;
+        return desired.preferredTeamName().map(HardpointRoom::teamId).or(() -> chooseAutoJoinTeam(-1));
+    }
+
+    private JoinRoomResult checkAdmission(ServerPlayer player, JoinRoomRequest request, Optional<String> team) {
         if (player == null) return JoinRoomResult.failure(roomId(), "PLAYER_MISSING", "");
         if (!map.termination().canJoin(roomId(), player.getUUID())) {
             return JoinRoomResult.failure(roomId(), "PHASE_LOCKED", "");
         }
         if (containsJoinedPlayer(player.getUUID())) return JoinRoomResult.success(roomId(), "ALREADY_JOINED");
         if (!map.match.canAdmit()) return JoinRoomResult.failure(roomId(), "PHASE_LOCKED", "");
-        if (FPSMCore.getInstance().getMapByPlayerWithSpec(player).isPresent()) {
-            return JoinRoomResult.failure(roomId(), "ALREADY_IN_OTHER_ROOM",
-                    Component.translatable("message.codpattern_hardpoint.leave_first").getString());
-        }
-        JoinRoomRequest desired = request == null ? JoinRoomRequest.autoTeam() : request;
-        if (desired.spectator()) {
+        if (request != null && request.spectator()) {
             return JoinRoomResult.failure(roomId(), "SPECTATOR_UNSUPPORTED",
                     Component.translatable("message.codpattern_hardpoint.no_spectator").getString());
         }
-        Optional<String> team = desired.preferredTeamName().map(HardpointRoom::teamId).or(() -> chooseAutoJoinTeam(-1));
         if (team.isEmpty()) return JoinRoomResult.failure(roomId(), "TEAM_FULL", "");
         if (!hasTeam(team.get())) return JoinRoomResult.failure(roomId(), "TEAM_NOT_FOUND", "");
         if (isTeamFull(team.get())) return JoinRoomResult.failure(roomId(), "TEAM_FULL", "");
-        if (!canReturnHere(player)) {
+        if (!com.cdp.codpattern.config.storage.ServerMapStorage.canUse(gameType())) {
+            return JoinRoomResult.failure(roomId(), "STORAGE_LOCKED", "");
+        }
+        return JoinRoomResult.success(roomId(), "OK");
+    }
+
+    @Override
+    public JoinRoomResult join(ServerPlayer player, JoinRoomRequest request) {
+        Optional<String> team = targetTeam(request);
+        JoinRoomResult admission = checkAdmission(player, request, team);
+        if (!admission.success() || "ALREADY_JOINED".equals(admission.code())) return admission;
+        if (FPSMCore.isMemberOfOtherRoom(player, roomId())) {
+            return JoinRoomResult.failure(roomId(), "ALREADY_IN_OTHER_ROOM",
+                    Component.translatable("message.codpattern_hardpoint.leave_first").getString());
+        }
+        if (!map.termination().transferring(player.getUUID()) && !canReturnHere(player)) {
             var reason = Component.translatableWithFallback("message.codpattern_hardpoint.unsafe_return_position",
                     "Stand on safe, dry ground before joining the room.");
             player.sendSystemMessage(reason);
             return JoinRoomResult.failure(roomId(), "UNSAFE_RETURN_POSITION", reason.getString());
         }
 
-        map.admit(team.get(), player);
+        map.admit(team.orElseThrow(), player);
         if (!containsJoinedPlayer(player.getUUID())) return JoinRoomResult.failure(roomId(), "PHASE_LOCKED", "");
         map.match.onAdmitted(player);
         membershipChanged();
-        return JoinRoomResult.success(roomId(), "OK");
+        return admission;
     }
 
     @Override
