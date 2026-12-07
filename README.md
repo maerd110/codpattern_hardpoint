@@ -27,7 +27,7 @@
 
 对局信息居中置顶，显示比分、比赛时间、当前热点及轮换预告。血条、投掷物和击杀信息沿用内置模式的界面。安装 `cdp-Killstreak` 1.6.1 或以上版本时，可以按背包里的设置获取并呼叫连杀奖励。
 
-结算沿用内置模式的胜负动画与双栏战绩表。表中显示胜负原因、双方最终比分、个人占点时长与击杀死亡数据，每队优先按占点时长排名。结算结束后可在同一房间重新准备。
+结算使用内置模式的胜负动画和双栏战绩表，显示最终比分、击杀、死亡、K/D 和最高连杀。结算结束后可在同一房间重新准备。
 
 ## 构建与验证
 
@@ -37,4 +37,4 @@
 .\gradlew.bat '-PcodpatternJar=C:\path\to\codpattern-0.9.19b.jar' build runGameTestServer
 ```
 
-`build` 会运行逐 tick 的规则测试并生成 `build/libs/codpattern-hardpoint-0.1.8.jar`。Forge GameTest 在独立测试世界验证部署仪选区与排序、存档重载、大厅开局、计分、动态重生换包和结算。用 `-PcodpatternJar=<路径>` 指定 COD Pattern 0.9.19b 的 JAR。构建也会查找同级 CDP 工程输出的 0.9.19b JAR。
+`build` 会运行逐 tick 的规则测试并生成 `build/libs/codpattern-hardpoint-0.1.9.jar`。Forge GameTest 在独立测试世界验证部署仪选区与排序、存档重载、大厅开局、计分、动态重生换包和结算。用 `-PcodpatternJar=<路径>` 指定 COD Pattern 0.9.19b 的 JAR。构建也会查找同级 CDP 工程输出的 0.9.19b JAR。
