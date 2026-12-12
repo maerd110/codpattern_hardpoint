@@ -48,7 +48,7 @@ public final class HardpointHud {
         });
         event.registerAboveAll("hardpoint", (overlay, gui, partialTick, width, height) -> {
             Minecraft mc = Minecraft.getInstance();
-            if (mc.screen != null || mc.getOverlay() != null || mc.options.hideGui) return;
+            if (mc.player == null || mc.screen != null || mc.getOverlay() != null || mc.options.hideGui) return;
             var view = HardpointView.read();
             if (view == null) return;
             String phase = view.state.phaseKey();
@@ -82,9 +82,13 @@ public final class HardpointHud {
     private static void match(GuiGraphics g, Font font, HardpointView view, Vec3 position, int width, int height) {
         int totalWidth = BAR_WIDTH * 2 + GAP;
         float scale = Math.min(.9f, Math.min(width / 400f, height / 240f));
+        float left = (width - totalWidth * scale) / 2;
+        int top = MinimapClient.visibleBounds(height)
+                .filter(map -> left < map.right() + 4 && left + totalWidth * scale > map.x())
+                .map(map -> map.bottom() + 4).orElse(7);
         g.pose().pushPose();
         try {
-            g.pose().translate((width - totalWidth * scale) / 2, 7, 0);
+            g.pose().translate(left, top, 0);
             g.pose().scale(scale, scale, 1);
             int goal = Math.max(1, view.number("scoreLimit", 250));
             score(g, font, teamName("red"), view.number("redScore", 0), goal, 0, true, SCORE_RED);

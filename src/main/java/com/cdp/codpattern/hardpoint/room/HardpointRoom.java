@@ -11,17 +11,14 @@ import com.cdp.codpattern.app.match.port.ModeRoomReadPort;
 import com.cdp.codpattern.app.match.port.TeamRoomPort;
 import com.cdp.codpattern.app.match.runtime.termination.ModeForceEndHandler;
 import com.cdp.codpattern.app.tdm.service.TeamBalanceService;
+import com.cdp.codpattern.config.storage.ServerMapStorage;
 import com.cdp.codpattern.fpsmatch.room.CodTdmRoomManager;
 import com.phasetranscrystal.fpsmatch.core.FPSMCore;
 import com.phasetranscrystal.fpsmatch.core.data.AreaData;
 import com.phasetranscrystal.fpsmatch.core.data.SpawnPointData;
 import com.phasetranscrystal.fpsmatch.core.map.BaseTeam;
-import com.phasetranscrystal.fpsmatch.core.map.SpawnSafetyValidator;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.BlockTags;
-import net.minecraft.world.level.block.Blocks;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -46,7 +43,7 @@ final class HardpointRoom implements ModeRoomReadPort, ModeRoomLifecyclePort, Te
 
     private Optional<String> targetTeam(JoinRoomRequest request) {
         if (request != null && request.spectator()) return Optional.empty();
-        JoinRoomRequest desired = request == null ? JoinRoomRequest.autoTeam() : request;
+        var desired = request == null ? JoinRoomRequest.autoTeam() : request;
         return desired.preferredTeamName().map(HardpointRoom::teamId).or(() -> chooseAutoJoinTeam(-1));
     }
 
@@ -64,9 +61,7 @@ final class HardpointRoom implements ModeRoomReadPort, ModeRoomLifecyclePort, Te
         if (team.isEmpty()) return JoinRoomResult.failure(roomId(), "TEAM_FULL", "");
         if (!hasTeam(team.get())) return JoinRoomResult.failure(roomId(), "TEAM_NOT_FOUND", "");
         if (isTeamFull(team.get())) return JoinRoomResult.failure(roomId(), "TEAM_FULL", "");
-        if (!com.cdp.codpattern.config.storage.ServerMapStorage.canUse(gameType())) {
-            return JoinRoomResult.failure(roomId(), "STORAGE_LOCKED", "");
-        }
+        if (!ServerMapStorage.canUse(gameType())) return JoinRoomResult.failure(roomId(), "STORAGE_LOCKED", "");
         return JoinRoomResult.success(roomId(), "OK");
     }
 
@@ -79,13 +74,6 @@ final class HardpointRoom implements ModeRoomReadPort, ModeRoomLifecyclePort, Te
             return JoinRoomResult.failure(roomId(), "ALREADY_IN_OTHER_ROOM",
                     Component.translatable("message.codpattern_hardpoint.leave_first").getString());
         }
-        if (!map.termination().transferring(player.getUUID()) && !canReturnHere(player)) {
-            var reason = Component.translatableWithFallback("message.codpattern_hardpoint.unsafe_return_position",
-                    "Stand on safe, dry ground before joining the room.");
-            player.sendSystemMessage(reason);
-            return JoinRoomResult.failure(roomId(), "UNSAFE_RETURN_POSITION", reason.getString());
-        }
-
         map.admit(team.orElseThrow(), player);
         if (!containsJoinedPlayer(player.getUUID())) return JoinRoomResult.failure(roomId(), "PHASE_LOCKED", "");
         map.match.onAdmitted(player);
@@ -108,30 +96,6 @@ final class HardpointRoom implements ModeRoomReadPort, ModeRoomLifecyclePort, Te
             return LeaveRoomResult.failure(roomId(), "RECOVERY_PENDING", reason.getString());
         }
         return LeaveRoomResult.success(roomId(), "OK");
-    }
-
-    /** Check the exact entry position that core captures for its later return teleport. */
-    private static boolean canReturnHere(ServerPlayer player) {
-        var level = player.serverLevel();
-        BlockPos feet = player.blockPosition();
-        if (!level.getWorldBorder().isWithinBounds(feet) || feet.getY() < level.getMinBuildHeight()
-                || feet.getY() + 2 >= level.getMaxBuildHeight()) return false;
-        var landing = new SpawnPointData(level.dimension(), feet, player.getYRot(), player.getXRot());
-        if (!SpawnSafetyValidator.isSafe(level, player, landing) || !level.noCollision(player, player.getBoundingBox())
-                || !level.getFluidState(feet).isEmpty() || !level.getFluidState(feet.above()).isEmpty()) return false;
-        if (level.getBlockState(feet.below()).getCollisionShape(level, feet.below()).isEmpty()
-                || level.getBlockState(feet.below()).is(Blocks.MAGMA_BLOCK)
-                || !level.getBlockCollisions(player, player.getBoundingBox().move(0, -0.02, 0)).iterator().hasNext()) {
-            return false;
-        }
-        for (BlockPos pos : List.of(feet.below(), feet, feet.above())) {
-            var state = level.getBlockState(pos);
-            if (state.is(BlockTags.FIRE) || state.is(BlockTags.CAMPFIRES) || state.is(Blocks.CACTUS)
-                    || state.is(Blocks.SWEET_BERRY_BUSH) || state.is(Blocks.POWDER_SNOW) || state.is(Blocks.WITHER_ROSE)) {
-                return false;
-            }
-        }
-        return true;
     }
 
     @Override

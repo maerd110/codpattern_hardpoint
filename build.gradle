@@ -1,3 +1,6 @@
+import java.nio.file.Files
+import java.security.DigestInputStream
+import java.security.MessageDigest
 import java.util.jar.JarFile
 
 plugins {
@@ -31,37 +34,51 @@ minecraft {
     }
 }
 
-def coreJar = file(findProperty('codpatternJar') ?: "../codPattern-main/build/distributions/codpattern-main-0.9.19b/codpattern-0.9.19b.jar")
-if (!coreJar.isFile()) {
-    throw new GradleException("Provide the COD Pattern ${codpattern_version} JAR using -PcodpatternJar=<path>.")
-}
-new JarFile(coreJar).withCloseable { jar ->
-    def actualVersion = jar.manifest?.mainAttributes?.getValue('Implementation-Version')
-    if (actualVersion != codpattern_version) {
-        throw new GradleException("Expected COD Pattern ${codpattern_version}, found ${actualVersion} in ${coreJar}.")
+def coreJar = file(findProperty('codpatternJar') ?: "../codPattern/build/libs/codpattern-${codpattern_version}.jar")
+if (coreJar.isFile()) {
+    new JarFile(coreJar).withCloseable { jar ->
+        def manifest = jar.manifest?.mainAttributes
+        if (manifest?.getValue('Specification-Title') != 'codpattern' ||
+                manifest.getValue('Implementation-Version') != codpattern_version) {
+            throw new GradleException("Expected COD Pattern ${codpattern_version} at ${coreJar}")
+        }
+    }
+    def digest = MessageDigest.getInstance('SHA-512')
+    coreJar.withInputStream { stream ->
+        new DigestInputStream(stream, digest).transferTo(OutputStream.nullOutputStream())
+    }
+    if (digest.digest().encodeHex().toString() != codpattern_sha512) {
+        def verified = file("../codPattern/build/distributions/codpattern-main-${codpattern_version}/codpattern-${codpattern_version}.jar")
+        if (!verified.isFile() || Files.mismatch(coreJar.toPath(), verified.toPath()) != -1L) {
+            throw new GradleException("COD Pattern does not match the pinned release or the verified sibling distribution: ${coreJar}")
+        }
     }
 }
 repositories {
-    ivy {
-        name = 'localCodPattern'
-        url = coreJar.parentFile.toURI()
-        patternLayout { artifact coreJar.name }
-        metadataSources { artifact() }
-        content { includeVersion 'local.codpattern', 'codpattern', codpattern_version }
+    if (coreJar.isFile()) {
+        ivy {
+            name = 'localCodPattern'
+            url = coreJar.parentFile.toURI()
+            patternLayout { artifact coreJar.name }
+            metadataSources { artifact() }
+            content { includeVersion 'local.codpattern', 'codpattern', codpattern_version }
+        }
     }
     maven { url = 'https://www.cursemaven.com'; content { includeGroup 'curse.maven' } }
+    maven { url = 'https://api.modrinth.com/maven'; content { includeGroup 'maven.modrinth' } }
 }
 
 dependencies {
     minecraft 'net.minecraftforge:forge:1.20.1-47.4.0'
-    implementation fg.deobf("local.codpattern:codpattern:${codpattern_version}")
+    implementation fg.deobf(coreJar.isFile() ? "local.codpattern:codpattern:${codpattern_version}"
+            : "maven.modrinth:cod-pattern:${codpattern_version}")
     implementation fg.deobf('curse.maven:timeless-and-classics-zero-1028108:6654541-sources-6654543')
 }
 
 tasks.named('processResources', ProcessResources) {
-    inputs.properties(mod_version: version, codpattern_version_range: codpattern_version_range)
+    inputs.properties(mod_version: version, codpattern_min_version: codpattern_min_version)
     filesMatching('META-INF/mods.toml') {
-        expand(mod_version: version, codpattern_version_range: codpattern_version_range)
+        expand(mod_version: version, codpattern_min_version: codpattern_min_version)
     }
 }
 
@@ -77,4 +94,11 @@ tasks.register('checkHardpointRules', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.cdp.codpattern.hardpoint.room.HardpointRulesTest'
 }
-tasks.named('check') { dependsOn 'checkHardpointRules' }
+tasks.register('checkHardpointMinimap', JavaExec) {
+    group = 'verification'
+    dependsOn testClasses
+    workingDir layout.buildDirectory.get().asFile
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.cdp.codpattern.hardpoint.client.HardpointMinimapTest'
+}
+tasks.named('check') { dependsOn 'checkHardpointRules', 'checkHardpointMinimap' }

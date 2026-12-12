@@ -393,6 +393,14 @@ final class HardpointMatch implements ReadyStatePort, ModeRoomTickPort, ModeComb
         values.put("team", ModePlayerValue.ofString(team(viewer)));
         values.put("scoreLimit", ModePlayerValue.ofInt(HardpointRules.SCORE_LIMIT));
         values.put("mapDimension", ModePlayerValue.ofString(map.getServerLevel().dimension().location().toString()));
+        if (playing()) {
+            // The arena uses exclusive maxima, unlike the inclusive block coordinates in addZone.
+            var bounds = map.getMapArea().getBlockInclusiveAABB();
+            values.put("minimapMinX", ModePlayerValue.ofInt((int) bounds.minX));
+            values.put("minimapMinZ", ModePlayerValue.ofInt((int) bounds.minZ));
+            values.put("minimapMaxX", ModePlayerValue.ofInt((int) bounds.maxX));
+            values.put("minimapMaxZ", ModePlayerValue.ofInt((int) bounds.maxZ));
+        }
         long voteId = vote.activeId().orElse(0);
         values.put("startVoteId", ModePlayerValue.ofLong(voteId));
         values.put("canStartVote", ModePlayerValue.ofBoolean(waiting() && voteId == 0 && startProblem(members()) == null));
