@@ -160,10 +160,17 @@ public final class HardpointGameTests {
             ticks.advance(399);
             test.assertTrue(red.getAttributeValue(Attributes.MOVEMENT_SPEED) == 0 && !room.canDealDamage()
                     && ticks.score(red) == 0, "Preparation keeps movement and combat locked");
+            test.assertTrue(!ticks.snapshot(red).playerValues().containsKey("minimapMinX"), "No minimap during preparation");
             ticks.advance(1);
             test.assertTrue("PLAYING".equals(ticks.phase(red)) && red.getAttributeValue(Attributes.MOVEMENT_SPEED) > 0
                     && room.canDealDamage(), "Movement and combat unlock together at match start");
             assertCombatActions(test, red, false);
+            var arena = ticks.snapshot(red).playerValues();
+            test.assertTrue(arena.get("minimapMinX").value().equals(Integer.toString(home.getX() - 1))
+                    && arena.get("minimapMinZ").value().equals(Integer.toString(home.getZ() - 1))
+                    && arena.get("minimapMaxX").value().equals(Integer.toString(home.getX() + 9))
+                    && arena.get("minimapMaxZ").value().equals(Integer.toString(home.getZ() + 8)),
+                    "Use the full deployed arena including the last blocks, independent of hill rotation");
             move(red, second);
             ticks.advance(99);
             test.assertTrue(!ticks.snapshot(red).playerValues().containsKey("pointIndex")
@@ -212,6 +219,7 @@ public final class HardpointGameTests {
             test.assertTrue("ENDED".equals(ticks.phase(red)) && ticks.score(red) == 250 && ticks.score(blue) == 0,
                     "Reaching 250 must freeze the final match score");
             var finalValues = map.roomHandle().runtimeStatePort().orElseThrow().runtimeStateSnapshot(red).playerValues();
+            test.assertTrue(!finalValues.containsKey("minimapMinX"), "No minimap during settlement");
             test.assertTrue(finalValues.get("winner").value().equals("red")
                     && finalValues.get("hold." + red.getUUID()).value().equals("250"), "Actual winner and objective time in settlement");
             ticks.advance(TdmSettlementTiming.TOTAL_TICKS);

@@ -21,7 +21,7 @@ public final class HardpointView {
     final String status;
     final long received;
 
-    private HardpointView(ModeRuntimeStateSnapshot state, long received) {
+    HardpointView(ModeRuntimeStateSnapshot state, long received) {
         this.state = state;
         this.received = received;
         status = value("status", "NEUTRAL").toUpperCase(Locale.ROOT);

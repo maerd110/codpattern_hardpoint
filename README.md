@@ -1,6 +1,8 @@
 # COD Pattern 热点战
 
-供 Minecraft 1.20.1、Forge 47.4.0、Java 17 使用的独立 CDP 附属。客户端和服务端均需安装热点附属、COD Pattern **0.9.19b 或更高版本**和本体要求的 TaCZ。对局中打开 CDP 小地图时，热点比分面板会移到地图下方。
+供 Minecraft 1.20.1、Forge 47.4.0、Java 17 使用的独立 CDP 附属。客户端和服务端均需安装热点附属、COD Pattern **0.9.19b 或更高版本**和本体要求的 TaCZ。
+
+准备结束后自动开启 CDP 小地图，比分面板移到地图下方。小地图按占领状态为当前热点编号着色，开场 5 秒和每轮最后 10 秒以淡紫色预告下一热点。结算或离房时撤销显示。队友和雷达标记由可选的连杀附属提供。
 
 ## 部署地图
 
@@ -36,6 +38,6 @@
 .\gradlew.bat runGameTestServer
 ```
 
-`build` 会运行逐 tick 的规则测试并生成 `build/libs/codpattern-hardpoint-0.1.4.jar`。Forge GameTest 在独立测试世界验证部署仪选区与排序、存档重载、大厅开局、计分、重生换包和结算。
+`build` 会运行逐 tick 的规则测试以及小地图边界和标记测试，并生成 `build/libs/codpattern-hardpoint-0.1.4.jar`。Forge GameTest 在独立测试世界验证部署仪选区与排序、存档重载、大厅开局、计分、重生换包和结算。
 
 热点 0.1.4 构建时使用 COD Pattern 0.9.19b。Gradle 默认读取同级 CDP 工程的 JAR，也可以通过 `-PcodpatternJar=<路径>` 指定。本地包必须符合声明的模组名和版本，并匹配本版本固定的 SHA-512。自行重编主模组时，先在同级 CDP 工程运行 `verifyMainOnlyDistribution`，热点构建也接受与该同版分发包字节一致的 JAR。缺少本地包时，Gradle 从 Modrinth Maven 解析指定版本。

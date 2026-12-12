@@ -94,4 +94,11 @@ tasks.register('checkHardpointRules', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.cdp.codpattern.hardpoint.room.HardpointRulesTest'
 }
-tasks.named('check') { dependsOn 'checkHardpointRules' }
+tasks.register('checkHardpointMinimap', JavaExec) {
+    group = 'verification'
+    dependsOn testClasses
+    workingDir layout.buildDirectory.get().asFile
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.cdp.codpattern.hardpoint.client.HardpointMinimapTest'
+}
+tasks.named('check') { dependsOn 'checkHardpointRules', 'checkHardpointMinimap' }
